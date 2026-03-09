@@ -299,6 +299,7 @@ These override default Starlight components:
 
 - **`Head.astro`**: Adds Mermaid diagram support and loads `SiteScripts` (Shortbread + WebSDK).
 - **`Header.astro`**: Custom header with navigation tabs and theme-aware logos (see [Header Navigation](#header-navigation) below).
+- **`Hero.astro`**: Suppresses the Starlight hero on `/blog/` paths. Blog pages pass a dummy `hero: { actions: [] }` to collapse Starlight's two-panel layout, and this override ensures that dummy hero has no visual output.
 - **`MarkdownContent.astro`**: Injects the custom frontmatter banners (experimental, community, languages) at the top of page content.
 - **`PageFrame.astro`**: Extends Starlight's default `PageFrame` to add a full-width site footer containing the `Copyright` component. The footer spans the content area (respecting sidebar offset) with `--sl-color-bg-nav` background to match the header.
 - **`Sidebar.astro`** and **`SidebarSublist.astro`**: Custom sidebar navigation that mimics MkDocs Material theme's `navigation.sections` behavior.
@@ -579,7 +580,6 @@ The landing page uses a custom layout that provides the Starlight header without
 **Key features:**
 - Mocks `Astro.locals.starlightRoute` with minimal data needed for the Header component
 - Mocks `Astro.locals.t` translation function (with `.all()` method for Search component)
-- Loads Figtree font from Google Fonts for landing page typography
 - Includes `SiteScripts` for Shortbread consent and WebSDK
 
 **Usage:**
@@ -797,33 +797,21 @@ SITE_DOMAIN=https://strandsagents.com npm run build
 
 Without `SITE_DOMAIN`, links remain relative (e.g. `/user-guide/quickstart/`). With it set, they become absolute (e.g. `https://strandsagents.com/user-guide/quickstart/`).
 
-### Dependencies Added
-
-```json
-{
-  "turndown": "^7.2.0",
-  "turndown-plugin-gfm": "^1.0.2"
-}
-```
-
-Type declarations in `src/types/turndown-plugin-gfm.d.ts` (no @types package available).
-
 ## Blog
 
 The blog is a standalone section at `/blog/` with its own content collection, layouts, components, and routes — outside of Starlight's docs collection. It follows the same pattern as the custom landing page: reuses the Starlight header via `BlogLayout.astro` while opting out of the docs chrome (sidebar, table of contents, etc.).
 
 ### Content Collections
 
-**Authors** (`src/content/authors/*.json`):
-```json
-{
-  "name": "Strands Agents Team",
-  "role": "Core Team",
-  "bio": "The team behind the Strands Agents SDK."
-}
+**Authors** (`src/content/authors.yaml`):
+```yaml
+- id: strands-team
+  name: Strands Agents Team
+  role: Core Team
+  bio: The team behind the Strands Agents SDK.
 ```
 
-Schema: `{ name, role, bio, avatar? }` — all strings. Referenced by filename (without extension) from blog post frontmatter.
+Schema: `{ id, name, role, bio, avatar? }` — all strings. The `id` field is used as the reference key from blog post frontmatter. Stored as a single YAML file (array of author objects) rather than individual JSON files per author.
 
 **Blog Posts** (`src/content/blog/*.mdx`):
 ```yaml
@@ -864,9 +852,9 @@ Helper functions used across all blog pages:
 
 ### Layouts
 
-**`BlogLayout.astro`** — Base layout for all blog pages. Follows `LandingLayout.astro` exactly: imports Starlight CSS, mocks `starlightRoute` and `t`, renders Header. Adds: canonical URL, OG/Twitter meta tags, RSS autodiscovery `<link>`, named `<slot name="head" />` for JSON-LD.
+**`BlogLayout.astro`** — Base layout for all blog pages. Uses Starlight's `<StarlightPage>` component to get the full page shell (head, styles, theme, header) for free. Passes `hasSidebar={false}` and `template: 'splash'` to suppress sidebar and doc-page chrome. Passes `hero: { actions: [] }` to collapse Starlight's two-panel layout into a single content panel (suppressing the auto-generated `PageTitle`). Extra head tags (canonical URL, OG/Twitter meta, RSS autodiscovery) are injected via the `frontmatter.head` array. A named `<slot name="head" />` is forwarded for page-specific head content (e.g. JSON-LD). The `Hero` component override (`src/components/overrides/Hero.astro`) suppresses the hero on `/blog/` paths so the dummy hero value has no visual effect.
 
-**`BlogPostLayout.astro`** — Wraps `BlogLayout` with article-specific chrome: title, date, reading time, description, author byline, tags, cover image. Content area at `max-width: 680px` with Figtree font. Injects JSON-LD Article schema via the head slot. OG image URL: `/blog/og/{slug}.png`.
+**`BlogPostLayout.astro`** — Wraps `BlogLayout` with article-specific chrome: title, date, reading time, description, author byline, tags, cover image. Injects JSON-LD Article schema via the head slot. OG image URL: `/blog/og/{slug}.png`.
 
 ### Components (`src/components/blog/`)
 
@@ -923,26 +911,6 @@ Implementation: `src/pages/blog/og/[slug].png.ts`
 ### robots.txt
 
 `public/robots.txt` — Allows all crawlers including GPTBot, ClaudeBot, PerplexityBot. References sitemap.
-
-### Blog Dependencies Added
-
-```json
-{
-  "@astrojs/rss": "^4.0.11",
-  "astro-og-canvas": "^0.6.1",
-  "reading-time": "^1.5.0",
-  "mdast-util-to-string": "^4.0.0",
-  "sanitize-html": "^2.14.0",
-  "markdown-it": "^14.1.0",
-  "@types/sanitize-html": "^2.13.0",
-  "@types/markdown-it": "^14.1.2"
-}
-```
-
-### Tests
-
-- `test/blog.test.ts` — Tests for `tagToSlug`, `slugToTag`, `formatDate`
-- `test/remark-reading-time.test.ts` — Tests for reading time injection
 
 ## Dependency Version Pinning
 
